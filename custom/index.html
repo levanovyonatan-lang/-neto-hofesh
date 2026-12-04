@@ -13,13 +13,36 @@
     </script>
 
 
-    <!-- Google AdSense -->
-    <script async data-ad-client="ca-pub-3389455724624040" data-ad-frequency-hint="180s" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3389455724624040" crossorigin="anonymous"></script>
+    <!-- Google AdSense (Bottom Anchor everywhere except #setup-screen) -->
     <script>
         window.adsbygoogle = window.adsbygoogle || [];
         window.adBreak = window.adBreak || function(o) { (window.adsbygoogle = window.adsbygoogle || []).push(o); };
         window.adConfig = window.adConfig || function(o) { (window.adsbygoogle = window.adsbygoogle || []).push(o); };
-        try { window.adConfig({ preloadAdBreaks: 'on' }); } catch(e) {}
+        window.loadNetoAdSense = function() {
+            if (window.__netoAdSenseLoaded || document.getElementById('neto-adsense-script')) return;
+            window.__netoAdSenseLoaded = true;
+            var s = document.createElement('script');
+            s.id = 'neto-adsense-script';
+            s.async = true;
+            s.crossOrigin = 'anonymous';
+            s.setAttribute('data-ad-client', 'ca-pub-3389455724624040');
+            s.setAttribute('data-ad-frequency-hint', '180s');
+            s.setAttribute('data-overlays', 'collapsed-bottom');
+            s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3389455724624040';
+            document.head.appendChild(s);
+            try { window.adConfig({ preloadAdBreaks: 'on' }); } catch(e) {}
+        };
+        (function() {
+            try {
+                var path = window.location.pathname || '';
+                var isCustomPage = path.indexOf('/custom/') !== -1 || path.slice(-7) === '/custom' || path.slice(-17) === '/custom/index.html';
+                var params = new URLSearchParams(window.location.search);
+                var isCountdownEntry = params.get('started') === 'true' || params.has('targetIntent') || params.get('custom_share') === '1';
+                if (isCustomPage || isCountdownEntry) {
+                    window.loadNetoAdSense();
+                }
+            } catch(e) {}
+        })();
     </script>
 
     <meta charset="UTF-8">
@@ -301,7 +324,7 @@
         justify-content: center !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
-        padding: 16px 12px !important;
+        padding: 16px 12px 96px !important;
         box-sizing: border-box !important;
     }
     #custom-countdown-modal .premium-modal-content {
@@ -926,7 +949,7 @@
     <script src="../tips.js?v=tips-file-v3" data-tips-database="true" defer></script>
     <script src="../assets/js/premium-cinematic-themes.js?v=9083" defer></script>
     <script src="../assets/js/modules/holidays.js?v=20261012-vacation-days-range-1" defer></script>
-    <script src="../assets/js/app.js?v=20261204-custom-countdown-fix" defer></script>
+    <script src="../assets/js/app.js?v=20261204-anchor-ad-bottom" defer></script>
     <script src="../assets/js/games/dino-school.js?v=20261030-dino-clean-restart" defer></script>
     <script src="../assets/js/games/emoji-rain.js?v=9083" defer></script>
 

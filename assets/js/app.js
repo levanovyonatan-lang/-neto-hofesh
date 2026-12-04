@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261204-custom-countdown-fix';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261204-anchor-ad-bottom';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -1198,6 +1198,10 @@ function resetApp() {
     const setupUrl = new URL(window.location.href);
     ['started', 'targetIntent', 'schoolType', 'studyFriday'].forEach(key => setupUrl.searchParams.delete(key));
     if (setupUrl.hash.startsWith('#go-')) setupUrl.hash = '';
+    if (window.__netoAdSenseLoaded || document.getElementById('neto-adsense-script')) {
+        window.location.replace(setupUrl.href);
+        return;
+    }
     window.history.replaceState(null, '', setupUrl.href);
     if (timerInterval) clearInterval(timerInterval);
     lastInitAppTimestamp = 0;
@@ -1460,6 +1464,9 @@ function applyHolidayLandingPageMode() {
 
 function showMainScreen(options = {}) {
     ensureSchoolTypeHydrated();
+    if (typeof window.loadNetoAdSense === 'function') {
+        window.loadNetoAdSense();
+    }
     const setupScreenEl = document.getElementById('setup-screen');
     const mainScreenEl = document.getElementById('main-screen');
     if (setupScreenEl) setupScreenEl.style.display = 'none';

@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261204-custom-countdown-fix';
-const CACHE_NAME = 'neto-cache-v20261204-custom-fix';
+const CACHE_VERSION = 'v20261204-anchor-ad-bottom';
+const CACHE_NAME = 'neto-cache-v20261204-anchor-ad';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

@@ -45,7 +45,7 @@ custom_style = """<style>
         justify-content: center !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
-        padding: 16px 12px !important;
+        padding: 16px 12px 96px !important;
         box-sizing: border-box !important;
     }
     #custom-countdown-modal .premium-modal-content {
