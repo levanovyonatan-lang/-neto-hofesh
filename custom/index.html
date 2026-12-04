@@ -275,6 +275,47 @@
             } catch(e) {}
         })();
     </script>
+<style>
+    #main-screen, #setup-screen, .holiday-switcher-wrapper, .settings-btn, #footer, #neto-splash, #fitness-banner, #jobs-banner {
+        display: none !important;
+    }
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #0f172a !important;
+        min-height: 100% !important;
+        overflow-x: hidden !important;
+    }
+    #custom-countdown-modal {
+        display: flex !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        background: #0f172a !important;
+        z-index: 10000 !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        padding: 16px 12px !important;
+        box-sizing: border-box !important;
+    }
+    #custom-countdown-modal .premium-modal-content {
+        margin: auto !important;
+        max-width: 440px !important;
+        width: 100% !important;
+        border-radius: 22px !important;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.12) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        background: linear-gradient(150deg, #1e293b 0%, #0f172a 100%) !important;
+        padding: 22px 18px 18px !important;
+        box-sizing: border-box !important;
+    }
+</style>
 </head>
 
 <body class="splash-active">
@@ -482,7 +523,7 @@
             <div id="holidays-container" style="display: flex; flex-direction: column; gap: 8px;" role="navigation"
                 aria-label="בחירת חגים"></div>
             
-            <a href="custom/index.html" id="custom-countdown-btn" class="btn-action" style="text-decoration: none;">
+            <a href="../custom/index.html" id="custom-countdown-btn" class="btn-action" style="text-decoration: none;">
                 <span>הוספת ספירה אישית</span>
                 <span>+</span>
             </a>
@@ -885,7 +926,7 @@
     <script src="../tips.js?v=tips-file-v3" data-tips-database="true" defer></script>
     <script src="../assets/js/premium-cinematic-themes.js?v=9083" defer></script>
     <script src="../assets/js/modules/holidays.js?v=20261012-vacation-days-range-1" defer></script>
-    <script src="../assets/js/app.js?v=20261127-daily-tips-fix" defer></script>
+    <script src="../assets/js/app.js?v=20261204-custom-countdown-fix" defer></script>
     <script src="../assets/js/games/dino-school.js?v=20261030-dino-clean-restart" defer></script>
     <script src="../assets/js/games/emoji-rain.js?v=9083" defer></script>
 
@@ -1074,17 +1115,28 @@
                     if (theme === 'default') {
                         toggleDesignType('color');
                         document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
-                        document.getElementById('custom-theme').value = '';
+                        const themeEl = document.getElementById('custom-theme');
+                        if (themeEl) themeEl.value = '';
                         return;
                     }
                     document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
-                    document.getElementById('custom-theme').value = theme;
+                    const themeEl = document.getElementById('custom-theme');
+                    if (themeEl) themeEl.value = theme;
+                    const typeEl = document.getElementById('custom-design-type');
+                    if (typeEl) typeEl.value = 'theme';
                 }
                 function selectCustomColor(btn) {
-                    document.querySelectorAll('.color-btn').forEach(b => b.style.borderColor = 'transparent');
+                    document.querySelectorAll('.color-btn').forEach(b => {
+                        b.style.borderColor = 'transparent';
+                        b.classList.remove('active');
+                    });
                     btn.style.borderColor = 'white';
-                    document.getElementById('custom-color').value = btn.getAttribute('data-color');
+                    btn.classList.add('active');
+                    const colorEl = document.getElementById('custom-color');
+                    if (colorEl) colorEl.value = btn.getAttribute('data-color') || '#1e293b';
+                    const typeEl = document.getElementById('custom-design-type');
+                    if (typeEl) typeEl.value = 'color';
                 }
                 function toggleDesignType(type) {
                     const elType = document.getElementById('custom-design-type');
@@ -1104,6 +1156,16 @@
                         if(colorContainer) colorContainer.style.display = 'block';
                         if(btnColor) { btnColor.style.background = 'rgba(255,255,255,0.1)'; btnColor.style.color = 'white'; }
                         if(btnTheme) { btnTheme.style.background = 'transparent'; btnTheme.style.color = '#94a3b8'; }
+                        const colorEl = document.getElementById('custom-color');
+                        if (colorEl && !colorEl.value) {
+                            colorEl.value = '#1e293b';
+                        }
+                        const activeColor = colorEl ? colorEl.value : '#1e293b';
+                        document.querySelectorAll('.color-btn').forEach(b => {
+                            const match = b.getAttribute('data-color') === activeColor;
+                            b.style.borderColor = match ? 'white' : 'transparent';
+                            b.classList.toggle('active', match);
+                        });
                     }
                 }
             </script>
@@ -1113,7 +1175,7 @@
                 <button type="button" id="custom-save-btn" class="premium-save-btn" onclick="return handleSaveCustomCountdown(event);" style="flex: 1;">
                     <span class="save-text">שמור ספירה</span>
                 </button>
-                <button id="custom-delete-btn" class="premium-save-btn" onclick="deleteCustomCountdownFromModal()" style="display: none; flex: 1; background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
+                <button type="button" id="custom-delete-btn" class="premium-save-btn" onclick="return deleteCustomCountdownFromModal(event);" style="display: none; flex: 1; background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
                     <span class="save-text">מחק ספירה</span>
                 </button>
             </div>
@@ -1147,9 +1209,17 @@ if(customBtn) {
         attachReturnUrl();
         let customCountdowns = [];
         try {
-            const saved = localStorage.getItem('neto_customCountdowns');
-            if (saved) customCountdowns = JSON.parse(saved);
-        } catch(err) {}
+            if (typeof loadCustomCountdowns === 'function') {
+                customCountdowns = loadCustomCountdowns({ pruneExpired: true });
+            } else {
+                const saved = localStorage.getItem('neto_customCountdowns');
+                const parsed = saved ? JSON.parse(saved) : [];
+                if (Array.isArray(parsed)) {
+                    const nowTs = Date.now();
+                    customCountdowns = parsed.filter(c => c && c.date && !isNaN(new Date(c.date).getTime()) && new Date(c.date).getTime() > nowTs);
+                }
+            }
+        } catch(err) { customCountdowns = []; }
         if(customCountdowns.length >= 5) {
             e.preventDefault();
             if (typeof trackEvent === 'function') {
@@ -1185,48 +1255,40 @@ if(customBtn) {
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // Hide main screen and setup screen
-    const ms = document.getElementById('main-screen');
-    if(ms) ms.style.display = 'none';
-    const ss = document.getElementById('setup-screen');
-    if(ss) ss.style.display = 'none';
+    document.body.classList.remove('splash-active');
+    document.body.classList.add('premium-active');
 
-    // Show custom modal full screen
-    const modal = document.getElementById('custom-countdown-modal');
-    if(modal) {
-        modal.style.display = 'block';
-        modal.style.width = '100%';
-        modal.style.minHeight = '100vh';
-        modal.style.position = 'relative';
-        modal.style.background = '#0f172a';
-        modal.style.zIndex = '1';
-        
-        const closeBtn = modal.querySelector('.premium-modal-close');
-        if(closeBtn) closeBtn.style.display = 'none';
-        
-        const content = modal.querySelector('.premium-modal-content');
-        if(content) {
-            content.style.maxWidth = '100%';
-            content.style.width = '100%';
-            content.style.minHeight = '100vh';
-            content.style.margin = '0';
-            content.style.border = 'none';
-            content.style.borderRadius = '0';
-            content.style.boxShadow = 'none';
-            content.style.background = 'linear-gradient(145deg, #1e293b 0%, #0f172a 100%)';
-            content.style.padding = '40px 20px';
-        }
+    const splash = document.getElementById('neto-splash');
+    if (splash) splash.remove();
+
+    const dateInput = document.getElementById('custom-date');
+    if (dateInput) {
+        const today = new Date();
+        dateInput.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     }
 
-    // Override save to redirect
-    const originalSave = window.saveCustomCountdown;
-    if (originalSave) {
-        window.saveCustomCountdown = function() {
-            if (originalSave() === false) return;
-            setTimeout(() => {
-                window.location.href = '../index.html?modal=custom';
-            }, 100);
-        };
+    if (typeof initCustomDateTimePickers === 'function') {
+        initCustomDateTimePickers();
+    }
+
+    if (typeof syncCustomDesignUI === 'function') {
+        syncCustomDesignUI('theme', 'default', '#1e293b');
+    }
+
+    const modal = document.getElementById('custom-countdown-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+        const closeBtn = modal.querySelector('.premium-modal-close');
+        if (closeBtn) {
+            closeBtn.style.display = 'block';
+            closeBtn.onclick = function(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                closeCustomModal();
+            };
+        }
     }
 });
 </script>

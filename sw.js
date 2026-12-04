@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261127-daily-tips-doc-sync-2';
-const CACHE_NAME = 'neto-cache-v20261127-doc-sync-2';
+const CACHE_VERSION = 'v20261204-custom-countdown-fix';
+const CACHE_NAME = 'neto-cache-v20261204-custom-fix';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

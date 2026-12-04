@@ -244,6 +244,7 @@ def generate_seo_page(base_html, holiday):
     html = html.replace('src="tips.js', 'src="../tips.js')
     html = html.replace('href="avigail-camp.html"', 'href="../avigail-camp.html"')
     html = html.replace('href="fitness.html"', 'href="../fitness.html"')
+    html = html.replace('href="custom/index.html"', 'href="../custom/index.html"')
     return html
 
 def build_all():

@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261127-daily-tips-fix';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261204-custom-countdown-fix';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -572,7 +572,14 @@ function renderTipBox(targetId, isNewlyClicked = false) {
         if (target.isCustom || target.id.startsWith('custom_')) {
             shouldShowTips = false;
         } else {
-            shouldShowTips = true;
+            const schoolVacations = activeEventsList.filter(e => !e.isCustom && !e.id.startsWith('custom_'));
+            if (schoolVacations.length > 0) {
+                const firstId = schoolVacations[0].id;
+                const lastId = schoolVacations[schoolVacations.length - 1].id;
+                if (target.id === firstId || target.id === lastId) {
+                    shouldShowTips = true;
+                }
+            }
         }
         if (shouldShowTips && !hasDailyTips(targetId)) {
             shouldShowTips = false;
@@ -899,46 +906,6 @@ window.onload = () => {
     setupManualCopyListener();
     const urlParams = new URLSearchParams(window.location.search);
 
-    if (urlParams.get('custom_share') === '1') {
-        const customName = urlParams.get('name');
-        const customDate = urlParams.get('date');
-        
-        if (customName && customDate) {
-            try {
-                let customCountdowns = [];
-                const saved = localStorage.getItem('neto_customCountdowns');
-                if (saved) customCountdowns = JSON.parse(saved);
-                
-                const existing = customCountdowns.find(c => c.name === customName && c.date === customDate);
-                let customId = existing ? existing.id : ('custom_' + Date.now());
-                
-                if (!existing) {
-                    customCountdowns.push({
-                        id: customId,
-                        name: customName,
-                        date: customDate,
-                        emoji: urlParams.get('emoji') || '📅',
-                        theme: urlParams.get('theme') || 'default',
-                        color: urlParams.get('color') || null
-                    });
-                    localStorage.setItem('neto_customCountdowns', JSON.stringify(customCountdowns));
-                    alert(`הספירה לאחור: "${customName}" נוספה בהצלחה!`);
-                }
-                
-                const configStr = localStorage.getItem('neto_userConfig');
-                let config = configStr ? JSON.parse(configStr) : { schoolType: 'elem', studyFriday: false };
-                config.activeTargetId = customId;
-                config.targetIntent = null;
-                localStorage.setItem('neto_userConfig', JSON.stringify(config));
-                
-                // Clean URL
-                window.history.replaceState({}, document.title, window.location.pathname);
-            } catch(e) {
-                console.error('Failed to import shared custom countdown', e);
-            }
-        }
-    }
-
     if (urlParams.get('show_demo') === 'true') {
         document.title = "מתי באמת החופש? ספירה לאחור בלי שבתות שישי וחגים | נטו חופש";
         const ogTitle = document.querySelector('meta[property="og:title"]');
@@ -967,10 +934,15 @@ window.onload = () => {
     // תמיכה במקלדת ונגישות לסגירת חלונות
     document.addEventListener('keydown', function (event) {
         if (event.key === "Escape") {
-            closeIosModal();
-            closeVipModal();
-            closeLegalModal();
-            document.getElementById('a11y-menu').style.display = 'none';
+            if (typeof closeIosModal === 'function') closeIosModal();
+            if (typeof closeVipModal === 'function') closeVipModal();
+            if (typeof closeLegalModal === 'function') closeLegalModal();
+            if (!isDedicatedCustomPage()) {
+                const customModal = document.getElementById('custom-countdown-modal');
+                if (customModal && customModal.style.display !== 'none') closeCustomModal();
+            }
+            const a11yMenu = document.getElementById('a11y-menu');
+            if (a11yMenu) a11yMenu.style.display = 'none';
         }
     });
 };
@@ -1072,6 +1044,8 @@ function prepareCountdownNavigation(event, link) {
 }
 
 function startCountdownFromUrl() {
+    if (isDedicatedCustomPage()) return false;
+
     // If the countdown is already running / visible, never run a duplicate start
     const mainScreen = document.getElementById('main-screen');
     if (mainScreen && mainScreen.style.display === 'flex') {
@@ -1484,10 +1458,15 @@ function applyHolidayLandingPageMode() {
     } catch (e) { }
 }
 
-function showMainScreen() {
-    document.getElementById('setup-screen').style.display = 'none'; document.getElementById('main-screen').style.display = 'flex';
+function showMainScreen(options = {}) {
+    ensureSchoolTypeHydrated();
+    const setupScreenEl = document.getElementById('setup-screen');
+    const mainScreenEl = document.getElementById('main-screen');
+    if (setupScreenEl) setupScreenEl.style.display = 'none';
+    if (mainScreenEl) mainScreenEl.style.display = 'flex';
     document.body.classList.add('app-ready');
-    document.getElementById('excluding-label').textContent = userConfig.studyFriday ? "(בלי חגים ושבת)" : "(בלי חגים, שישי ושבת)";
+    const excludingEl = document.getElementById('excluding-label');
+    if (excludingEl) excludingEl.textContent = userConfig.studyFriday ? "(בלי חגים ושבת)" : "(בלי חגים, שישי ושבת)";
 
     const demoBanner = document.getElementById('demo-banner');
     const avigailBanner = document.getElementById('avigail-banner');
@@ -1615,48 +1594,46 @@ function showMainScreen() {
     
     // Add custom countdowns
     try {
-        const savedCustoms = localStorage.getItem('neto_customCountdowns');
-        if (savedCustoms) {
-            const customCountdowns = JSON.parse(savedCustoms);
-            let validCountdowns = [];
-            let hasExpired = false;
-            
-            customCountdowns.forEach(c => {
-                const cDate = new Date(c.date);
-                if (cDate.getTime() > now) {
-                    validCountdowns.push(c);
-                    const hasEmoji = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(c.name);
-                    const isDefaultIcon = (!c.icon || c.icon === '📅' || c.icon === '🗓️');
-                    const finalIcon = (hasEmoji && isDefaultIcon) ? '' : (c.icon || '🗓️');
-                    activeEventsList.push({
-                        id: c.id,
-                        name: c.name,
-                        date: cDate,
-                        icon: finalIcon,
-                        bg: '#f1f5f9',
-                        theme: c.theme || 'default',
-                        color: c.color || null,
-                        lengthText: 'ספירה אישית',
-                        isCustom: true
-                    });
-                } else {
-                    hasExpired = true;
-                }
-            });
-            
-            if (hasExpired) {
-                localStorage.setItem('neto_customCountdowns', JSON.stringify(validCountdowns));
+        const customCountdowns = loadCustomCountdowns({ pruneExpired: true });
+        customCountdowns.forEach(c => {
+            const cDate = new Date(c.date);
+            if (!isNaN(cDate.getTime()) && cDate.getTime() > now) {
+                const rawName = String(c.name || '');
+                const hasEmoji = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(rawName);
+                const rawIcon = c.icon || c.emoji || '';
+                const isDefaultIcon = (!rawIcon || rawIcon === '📅' || rawIcon === '🗓️');
+                const finalIcon = (hasEmoji && isDefaultIcon) ? '' : (rawIcon || '🗓️');
+                activeEventsList.push({
+                    id: c.id,
+                    name: rawName,
+                    date: cDate,
+                    icon: finalIcon,
+                    bg: '#f1f5f9',
+                    theme: c.theme || 'default',
+                    color: c.color || null,
+                    lengthText: 'ספירה אישית',
+                    isCustom: true
+                });
             }
-        }
-    } catch (e) {}
+        });
+    } catch (e) {
+        console.warn('Error loading custom countdowns:', e);
+    }
 
     activeEventsList.sort((a, b) => a.date - b.date);
 
     const activeHolidayFromUrl = window.NETO_ACTIVE_HOLIDAY || getActiveHolidayFromUrlOrWindow();
     const schoolVacations = activeEventsList.filter(t => !t.isCustom && !t.id.startsWith('custom_'));
     const defaultSchoolVacationId = schoolVacations.length > 0 ? schoolVacations[0].id : '';
+    const preserveCurrentTarget = Boolean(
+        options && options.preserveCurrentTarget &&
+        userConfig.activeTargetId &&
+        activeEventsList.some(t => t.id === userConfig.activeTargetId)
+    );
 
-    if (userConfig.targetIntent && userConfig.targetIntent.startsWith('custom_') && activeEventsList.some(t => t.id === userConfig.targetIntent)) {
+    if (preserveCurrentTarget) {
+        userConfig.targetIntent = null;
+    } else if (userConfig.targetIntent && userConfig.targetIntent.startsWith('custom_') && activeEventsList.some(t => t.id === userConfig.targetIntent)) {
         userConfig.activeTargetId = userConfig.targetIntent;
         userConfig.targetIntent = null;
     } else if (activeHolidayFromUrl && activeEventsList.some(t => t.id === activeHolidayFromUrl)) {
@@ -1736,6 +1713,248 @@ function updateActiveHolidayCard(id) {
     }
 }
 
+function isDedicatedCustomPage() {
+    const path = window.location.pathname || '';
+    return path.includes('/custom/') || path.endsWith('/custom') || path.endsWith('/custom/index.html');
+}
+
+function saveUserConfig() {
+    try {
+        if (!userConfig || !userConfig.schoolType) return;
+        localStorage.setItem('neto_userConfig', JSON.stringify({
+            schoolType: userConfig.schoolType,
+            studyFriday: !!userConfig.studyFriday,
+            targetIntent: userConfig.targetIntent || null,
+            activeTargetId: userConfig.activeTargetId || ''
+        }));
+    } catch (e) {
+        console.warn('Cannot save userConfig:', e);
+    }
+}
+
+function ensureSchoolTypeHydrated() {
+    if (userConfig.schoolType) return true;
+    try {
+        const checked = document.querySelector('input[name="schoolType"]:checked');
+        if (checked && checked.value) {
+            userConfig.schoolType = checked.value;
+            const toggle = document.getElementById('friday-toggle');
+            if (toggle) userConfig.studyFriday = !!toggle.checked;
+            return true;
+        }
+        const saved = localStorage.getItem('neto_userConfig');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && ['elem', 'middle', 'high'].includes(parsed.schoolType)) {
+                userConfig.schoolType = parsed.schoolType;
+                userConfig.studyFriday = !!parsed.studyFriday;
+                return true;
+            }
+        }
+    } catch (e) {}
+    return false;
+}
+
+function loadCustomCountdowns({ pruneExpired = true } = {}) {
+    let rawList = [];
+    let needsPersist = false;
+    try {
+        const saved = localStorage.getItem('neto_customCountdowns');
+        if (!saved) return [];
+        const parsed = JSON.parse(saved);
+        if (!Array.isArray(parsed)) {
+            console.warn('Resetting corrupted neto_customCountdowns data');
+            localStorage.setItem('neto_customCountdowns', '[]');
+            return [];
+        }
+        rawList = parsed;
+    } catch (e) {
+        console.warn('Failed to parse neto_customCountdowns, resetting:', e);
+        try { localStorage.setItem('neto_customCountdowns', '[]'); } catch (_) {}
+        return [];
+    }
+
+    const now = Date.now();
+    const cleaned = [];
+    for (const item of rawList) {
+        if (!item || typeof item !== 'object' || !item.id || !item.name || !item.date) {
+            needsPersist = true;
+            continue;
+        }
+        const d = new Date(item.date);
+        if (isNaN(d.getTime())) {
+            needsPersist = true;
+            continue;
+        }
+        if (pruneExpired && d.getTime() <= now) {
+            needsPersist = true;
+            continue;
+        }
+        const normalized = {
+            id: String(item.id),
+            name: String(item.name).trim(),
+            date: d.toISOString(),
+            icon: item.icon || item.emoji || '📅',
+            theme: item.theme || 'default',
+            color: item.color || null
+        };
+        if (!normalized.name) {
+            needsPersist = true;
+            continue;
+        }
+        cleaned.push(normalized);
+    }
+
+    if (needsPersist) {
+        try {
+            localStorage.setItem('neto_customCountdowns', JSON.stringify(cleaned));
+        } catch (e) {}
+    }
+    return cleaned;
+}
+
+function saveCustomCountdownsList(list) {
+    try {
+        localStorage.setItem('neto_customCountdowns', JSON.stringify(list));
+        return { ok: true };
+    } catch (error) {
+        console.error('Cannot save personal countdown:', error);
+        return { ok: false, error };
+    }
+}
+
+function formatLocalDateInput(date) {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatLocalTimeInput(date) {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return '08:00';
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function syncCustomDesignUI(typeVal, themeVal, colorVal) {
+    const safeColor = colorVal || '#1e293b';
+    const safeTheme = themeVal || 'default';
+    const themeInput = document.getElementById('custom-theme');
+    const colorInput = document.getElementById('custom-color');
+    const typeInput = document.getElementById('custom-design-type');
+
+    if (themeInput) themeInput.value = typeVal === 'theme' ? safeTheme : '';
+    if (colorInput) colorInput.value = safeColor;
+    if (typeInput) typeInput.value = typeVal;
+
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isMatch = typeVal === 'theme' && btn.getAttribute('data-theme') === safeTheme;
+        btn.classList.toggle('active', isMatch);
+    });
+
+    let matchedColor = false;
+    document.querySelectorAll('.color-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-color') === safeColor;
+        if (isMatch) matchedColor = true;
+        btn.style.borderColor = isMatch ? 'white' : 'transparent';
+        btn.classList.toggle('active', isMatch);
+    });
+    if (!matchedColor) {
+        const firstColorBtn = document.querySelector('.color-btn');
+        if (firstColorBtn) {
+            firstColorBtn.style.borderColor = 'white';
+            firstColorBtn.classList.add('active');
+            if (colorInput && !colorVal) {
+                colorInput.value = firstColorBtn.getAttribute('data-color') || '#1e293b';
+            }
+        }
+    }
+
+    if (typeof toggleDesignType === 'function') {
+        toggleDesignType(typeVal);
+    }
+}
+
+function cleanCustomTargetFromUrl(targetId) {
+    try {
+        const url = new URL(window.location.href);
+        let changed = false;
+        if (url.searchParams.get('targetIntent') === targetId) {
+            url.searchParams.delete('targetIntent');
+            changed = true;
+        }
+        if (url.hash === '#go-' + targetId) {
+            url.hash = '';
+            changed = true;
+        }
+        if (changed) {
+            window.history.replaceState(null, '', url.pathname + (url.search ? url.search : '') + url.hash);
+        }
+    } catch (e) {}
+}
+
+function importSharedCustomCountdownFromUrl() {
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('custom_share') !== '1') return null;
+
+        const customName = (urlParams.get('name') || '').trim();
+        const customDateStr = urlParams.get('date');
+        if (!customName || !customDateStr) return null;
+
+        const parsedDate = new Date(customDateStr);
+        if (isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+            return null;
+        }
+
+        const customCountdowns = loadCustomCountdowns({ pruneExpired: true });
+        const normalizedIso = parsedDate.toISOString();
+        const existing = customCountdowns.find(c => c.name === customName && c.date === normalizedIso);
+        let customId = existing ? existing.id : ('custom_' + Date.now());
+
+        if (!existing) {
+            if (customCountdowns.length >= 5) {
+                alert('ניתן להוסיף עד 5 ספירות אישיות מקסימום. יש למחוק אחת קיימת כדי להוסיף חדשה.');
+                return null;
+            }
+            customCountdowns.push({
+                id: customId,
+                name: customName,
+                date: normalizedIso,
+                icon: urlParams.get('emoji') || urlParams.get('icon') || '📅',
+                theme: urlParams.get('theme') || 'default',
+                color: urlParams.get('color') || null
+            });
+            const saveRes = saveCustomCountdownsList(customCountdowns);
+            if (!saveRes.ok) return null;
+            alert(`הספירה לאחור: "${customName}" נוספה בהצלחה!`);
+        }
+
+        let config = { schoolType: 'elem', studyFriday: false };
+        try {
+            const configStr = localStorage.getItem('neto_userConfig');
+            if (configStr) {
+                const parsedCfg = JSON.parse(configStr);
+                if (parsedCfg && typeof parsedCfg === 'object') {
+                    config = Object.assign(config, parsedCfg);
+                }
+            }
+        } catch (e) {}
+        config.activeTargetId = customId;
+        config.targetIntent = customId;
+        try {
+            localStorage.setItem('neto_userConfig', JSON.stringify(config));
+        } catch (e) {}
+
+        const cleanUrl = new URL(window.location.href);
+        ['custom_share', 'name', 'date', 'emoji', 'icon', 'theme', 'color'].forEach(k => cleanUrl.searchParams.delete(k));
+        cleanUrl.searchParams.set('started', 'true');
+        cleanUrl.searchParams.set('targetIntent', customId);
+        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+        return customId;
+    } catch (e) {
+        console.error('Failed to import shared custom countdown', e);
+        return null;
+    }
+}
+
 function renderHolidays() {
     const container = document.getElementById('holidays-container');
     if (!container) return;
@@ -1750,18 +1969,38 @@ function renderHolidays() {
 
         let subText = `ב-${ev.date.toLocaleDateString('he-IL')}`;
         if (ev.description) subText = ev.description;
+        if (isPersonalCountdownPremium(ev)) subText = formatPersonalDate(ev.date);
 
-        card.innerHTML = `<div><b>${ev.name} <span aria-hidden="true">${ev.icon}</span></b><br><small>${subText}</small></div>`;
+        const contentWrapper = document.createElement('div');
+        const titleEl = document.createElement('b');
+        titleEl.appendChild(document.createTextNode(`${ev.name} `));
+        if (ev.icon) {
+            const iconSpan = document.createElement('span');
+            iconSpan.setAttribute('aria-hidden', 'true');
+            iconSpan.textContent = ev.icon;
+            titleEl.appendChild(iconSpan);
+        }
+        const br = document.createElement('br');
+        const smallEl = document.createElement('small');
+        smallEl.textContent = subText;
+        contentWrapper.appendChild(titleEl);
+        contentWrapper.appendChild(br);
+        contentWrapper.appendChild(smallEl);
+        card.appendChild(contentWrapper);
+
         card.setAttribute('aria-label', `${isPersonalCountdownPremium(ev) ? 'ספירה אישית' : 'ספירה לחג'} ${ev.name}`);
-        if (isPersonalCountdownPremium(ev)) card.querySelector('small').textContent = formatPersonalDate(ev.date);
         
+        let editBtn = null;
         // Add edit button if it's a custom countdown
         if (ev.isCustom) {
-            const editBtn = document.createElement('span');
-            editBtn.innerHTML = '✏️';
+            editBtn = document.createElement('span');
+            editBtn.textContent = '✏️';
+            editBtn.setAttribute('role', 'button');
+            editBtn.setAttribute('aria-label', `עריכת ספירה אישית ${ev.name}`);
             editBtn.style.cssText = 'position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 16px; cursor: pointer; padding: 5px;';
             editBtn.onclick = (e) => {
                 e.stopPropagation();
+                e.preventDefault();
                 if (typeof trackEvent === 'function') {
                     trackEvent('click_edit_custom_countdown');
                 }
@@ -1773,7 +2012,7 @@ function renderHolidays() {
         
         const handleCardSelect = (e) => {
             if (e) {
-                if (e.target && e.target.textContent === '✏️') return;
+                if (editBtn && (e.target === editBtn || editBtn.contains(e.target))) return;
                 e.preventDefault();
             }
             selectTarget(ev.id, true);
@@ -1792,19 +2031,24 @@ function renderHolidays() {
 }
 
 function openCustomCountdownModal(id = null) {
+    customSaveInProgress = false;
     if (!id) {
         trackEvent('open_custom_countdown_modal');
     }
 
-    let currentCountdowns = [];
-    try {
-        const saved = localStorage.getItem('neto_customCountdowns');
-        if (saved) currentCountdowns = JSON.parse(saved);
-    } catch (e) {}
+    const currentCountdowns = loadCustomCountdowns({ pruneExpired: true });
     
     if (!id && currentCountdowns.length >= 5) {
-        alert("ניתן להוסיף עד 5 ספירות חשובות. יש למחוק אחת קיימת כדי להוסיף חדשה.");
+        alert("ניתן להוסיף עד 5 ספירות אישיות מקסימום. יש למחוק אחת קיימת כדי להוסיף חדשה.");
         return;
+    }
+
+    const modal = document.getElementById('custom-countdown-modal');
+    if (!modal) return;
+
+    const modalTitle = modal.querySelector('.premium-modal-title');
+    if (modalTitle) {
+        modalTitle.textContent = id ? 'עריכת ספירה אישית' : 'הוספת ספירה אישית';
     }
 
     const idInput = document.getElementById('custom-id');
@@ -1812,27 +2056,28 @@ function openCustomCountdownModal(id = null) {
     if (idInput) idInput.value = id || '';
     if (deleteBtn) deleteBtn.style.display = id ? 'block' : 'none';
 
-    let name = '', dateVal = '', timeVal = '08:00', emojiVal = '📅', themeVal = 'default', colorVal = '', typeVal = 'theme';
+    let name = '', dateVal = '', timeVal = '08:00', emojiVal = '📅', themeVal = 'default', colorVal = '#1e293b', typeVal = 'theme';
 
     if (id) {
         const existing = currentCountdowns.find(c => c.id === id);
         if (existing) {
-            name = existing.name;
+            name = existing.name || '';
             const d = new Date(existing.date);
-            dateVal = d.toISOString().split('T')[0];
-            timeVal = d.toTimeString().substring(0, 5);
-            emojiVal = existing.icon || '📅';
+            if (!isNaN(d.getTime())) {
+                dateVal = formatLocalDateInput(d);
+                timeVal = formatLocalTimeInput(d);
+            }
+            emojiVal = existing.icon || existing.emoji || '📅';
             if (existing.color) {
                 typeVal = 'color';
                 colorVal = existing.color;
+                themeVal = 'default';
             } else {
                 typeVal = 'theme';
                 themeVal = existing.theme || 'default';
+                colorVal = '#1e293b';
             }
         }
-    } else {
-        // Do not pre-fill date - let the user choose
-        dateVal = '';
     }
 
     const nameInput = document.getElementById('custom-name');
@@ -1840,58 +2085,47 @@ function openCustomCountdownModal(id = null) {
     
     const dateInput = document.getElementById('custom-date');
     if (dateInput) {
-        const today = new Date();
-        const minStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        dateInput.min = minStr;
+        dateInput.min = formatLocalDateInput(new Date());
         dateInput.value = dateVal;
     }
     
     const timeInput = document.getElementById('custom-time');
-    if(timeInput) timeInput.value = timeVal;
+    if (timeInput) timeInput.value = timeVal;
     
     if (typeof initCustomDateTimePickers === 'function') {
         initCustomDateTimePickers();
     }
     
     const emojiInput = document.getElementById('custom-emoji');
-    if(emojiInput) emojiInput.value = emojiVal;
-
-    const themeInput = document.getElementById('custom-theme');
-    if(themeInput) themeInput.value = themeVal;
-
-    const colorInput = document.getElementById('custom-color');
-    if(colorInput) colorInput.value = colorVal;
+    if (emojiInput) emojiInput.value = emojiVal;
 
     const emojiWrap = document.getElementById('custom-emoji-grid-wrap');
-    if(emojiWrap) emojiWrap.style.display = 'none';
+    if (emojiWrap) emojiWrap.style.display = 'none';
     
-    if(window.renderEmojiGrid) {
+    if (window.renderEmojiGrid) {
         window.renderEmojiGrid('custom-emoji-grid', 'custom-emoji');
     }
     
-    if(typeof toggleDesignType === 'function') {
-        toggleDesignType(typeVal);
-    }
-    
-    document.getElementById('custom-countdown-modal').style.display = 'flex';
+    syncCustomDesignUI(typeVal, themeVal, colorVal);
+    modal.style.display = 'flex';
 }
 
 function closeCustomModal() {
+    customSaveInProgress = false;
+    const idInput = document.getElementById('custom-id');
+    if (idInput) idInput.value = '';
+
     const modal = document.getElementById('custom-countdown-modal');
     if (modal) modal.style.display = 'none';
 
-    // Check strictly if this is the dedicated /custom/ page
-    const isCustomPage = window.location.pathname.includes('/custom/') || 
-                         window.location.pathname.endsWith('/custom');
-
-    if (isCustomPage) {
+    if (isDedicatedCustomPage()) {
         // Return to the specific holiday countdown screen the user came from
         try {
             const params = new URLSearchParams(window.location.search);
             const fromUrl = params.get('from');
             if (fromUrl) {
                 const parsed = new URL(fromUrl, window.location.origin);
-                if (parsed.origin === window.location.origin) {
+                if (parsed.origin === window.location.origin && !parsed.pathname.includes('/custom')) {
                     window.location.href = parsed.href;
                     return;
                 }
@@ -1936,22 +2170,22 @@ function saveCustomCountdown() {
     const name = nameInput ? nameInput.value.trim() : '';
     
     const dateInput = document.getElementById('custom-date');
-    const dateStr = dateInput ? dateInput.value : '';
+    const dateStr = dateInput ? dateInput.value.trim() : '';
     
     const timeInput = document.getElementById('custom-time');
-    const timeStr = timeInput ? timeInput.value : '';
+    const timeStr = timeInput ? timeInput.value.trim() : '';
     
     const emojiInput = document.getElementById('custom-emoji');
-    const emojiStr = emojiInput ? emojiInput.value : '📅';
+    const emojiStr = (emojiInput && emojiInput.value) ? emojiInput.value : '📅';
     
     const themeInput = document.getElementById('custom-theme');
-    const themeStr = themeInput ? themeInput.value : 'default';
+    const themeStr = (themeInput && themeInput.value) ? themeInput.value : 'default';
     
     const colorInput = document.getElementById('custom-color');
-    const colorStr = colorInput ? colorInput.value : '';
+    const colorStr = (colorInput && colorInput.value) ? colorInput.value : '#1e293b';
     
     const designTypeInput = document.getElementById('custom-design-type');
-    const designTypeStr = designTypeInput ? designTypeInput.value : 'theme';
+    const designTypeStr = (designTypeInput && designTypeInput.value === 'color') ? 'color' : 'theme';
     
     if (!name) {
         alert('יש להזין שם לספירה האישית.');
@@ -1969,6 +2203,10 @@ function saveCustomCountdown() {
     if (dateStr.includes('-')) {
         const parts = dateStr.split('-').map(Number);
         const [hours, minutes] = (timeStr && timeStr.includes(':')) ? timeStr.split(':').map(Number) : [8, 0];
+        if (parts.length !== 3 || parts.some(isNaN) || isNaN(hours) || isNaN(minutes)) {
+            alert('תאריך או שעת היעד שהוזנו אינם תקינים.');
+            return false;
+        }
         targetDate = new Date(parts[0], parts[1] - 1, parts[2], hours, minutes, 0, 0);
     } else {
         targetDate = new Date(dateStr);
@@ -1984,22 +2222,10 @@ function saveCustomCountdown() {
         return false;
     }
     
-    let customCountdowns = [];
-    try {
-        const saved = localStorage.getItem('neto_customCountdowns');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            if (!Array.isArray(parsed)) throw new Error('Invalid personal countdown data');
-            customCountdowns = parsed;
-        }
-    } catch (error) {
-        console.error('Cannot read personal countdowns:', error);
-        alert('לא הצלחנו לקרוא את הספירות הקיימות. נסו לרענן את הדף.');
-        return false;
-    }
+    const customCountdowns = loadCustomCountdowns({ pruneExpired: true });
     
     const idInput = document.getElementById('custom-id');
-    const existingId = idInput ? idInput.value : '';
+    const existingId = idInput ? idInput.value.trim() : '';
 
     if (!existingId && customCountdowns.length >= 5) {
         alert('ניתן להוסיף עד 5 ספירות אישיות מקסימום.');
@@ -2022,10 +2248,9 @@ function saveCustomCountdown() {
     } else {
         customCountdowns.push(newCustom);
     }
-    try {
-        localStorage.setItem('neto_customCountdowns', JSON.stringify(customCountdowns));
-    } catch (error) {
-        console.error('Cannot save personal countdown:', error);
+
+    const saveResult = saveCustomCountdownsList(customCountdowns);
+    if (!saveResult.ok) {
         alert('לא הצלחנו לשמור את הספירה. בדקו שיש מקום פנוי בדפדפן ונסו שוב.');
         return false;
     }
@@ -2039,13 +2264,27 @@ function saveCustomCountdown() {
         trackEvent('complete_add_personal_target', { theme: newCustom.theme, color: newCustom.color });
     }
 
-    const isDedicatedPage = window.location.pathname.includes('/custom/') ||
-        window.location.pathname.endsWith('/custom');
-    if (!isDedicatedPage) {
+    const isDedicatedPage = isDedicatedCustomPage();
+    if (isDedicatedPage) {
+        try {
+            const savedCfg = localStorage.getItem('neto_userConfig');
+            if (savedCfg) {
+                const cfg = JSON.parse(savedCfg);
+                if (cfg && typeof cfg === 'object') {
+                    cfg.activeTargetId = newCustom.id;
+                    cfg.targetIntent = newCustom.id;
+                    localStorage.setItem('neto_userConfig', JSON.stringify(cfg));
+                }
+            }
+        } catch (e) {}
+    } else {
         const modal = document.getElementById('custom-countdown-modal');
         if (modal) modal.style.display = 'none';
+        if (idInput) idInput.value = '';
 
         userConfig.targetIntent = newCustom.id;
+        userConfig.activeTargetId = newCustom.id;
+        saveUserConfig();
         showMainScreen();
 
         setTimeout(() => {
@@ -2067,58 +2306,97 @@ function handleSaveCustomCountdown(event) {
     if (customSaveInProgress) return false;
     customSaveInProgress = true;
 
-    const savedCustom = saveCustomCountdown();
-    if (!savedCustom) {
-        customSaveInProgress = false;
-        return false;
-    }
+    try {
+        const savedCustom = saveCustomCountdown();
+        if (!savedCustom) {
+            customSaveInProgress = false;
+            return false;
+        }
 
-    const isDedicatedPage = window.location.pathname.includes('/custom/') ||
-        window.location.pathname.endsWith('/custom');
-    if (isDedicatedPage) {
-        const destination = new URL('../index.html', window.location.href);
-        const params = new URLSearchParams(window.location.search);
-        params.delete('from');
-        params.delete('modal');
-        params.set('started', 'true');
-        params.set('targetIntent', savedCustom.id);
-        destination.search = params.toString();
-        window.location.assign(destination.href);
-    } else {
+        if (isDedicatedCustomPage()) {
+            const destination = new URL('../index.html', window.location.href);
+            const params = new URLSearchParams(window.location.search);
+            params.delete('from');
+            params.delete('modal');
+            params.set('started', 'true');
+            params.set('targetIntent', savedCustom.id);
+            if (!params.get('schoolType')) {
+                try {
+                    const savedCfg = JSON.parse(localStorage.getItem('neto_userConfig') || 'null');
+                    if (savedCfg && savedCfg.schoolType) {
+                        params.set('schoolType', savedCfg.schoolType);
+                        params.set('studyFriday', savedCfg.studyFriday ? '1' : '0');
+                    }
+                } catch (e) {}
+            }
+            destination.search = params.toString();
+            window.location.assign(destination.href);
+        } else {
+            customSaveInProgress = false;
+        }
+    } catch (error) {
+        console.error('Error while saving custom countdown:', error);
         customSaveInProgress = false;
+        alert('אירעה שגיאה בשמירת הספירה האישית. נסו שוב.');
     }
     return false;
 }
 
 function deleteCustomCountdown(id) {
+    if (!id) return false;
     if (typeof trackEvent === 'function') {
         trackEvent('delete_custom_countdown');
     }
-    try {
-        const saved = localStorage.getItem('neto_customCountdowns');
-        if (saved) {
-            let customCountdowns = JSON.parse(saved);
-            customCountdowns = customCountdowns.filter(c => c.id !== id);
-            localStorage.setItem('neto_customCountdowns', JSON.stringify(customCountdowns));
-            
-            if (userConfig.activeTargetId === id) {
-                userConfig.targetIntent = 'next';
-                saveUserConfig();
-                initApp('next');
-            } else {
-                initApp(userConfig.activeTargetId);
-            }
-        }
-    } catch (e) {}
+
+    const customCountdowns = loadCustomCountdowns({ pruneExpired: false });
+    const filtered = customCountdowns.filter(c => c.id !== id);
+    const saveRes = saveCustomCountdownsList(filtered);
+    if (!saveRes.ok) {
+        alert('לא הצלחנו למחוק את הספירה. נסו שוב.');
+        return false;
+    }
+
+    cleanCustomTargetFromUrl(id);
+
+    const isDeletingActive = userConfig.activeTargetId === id;
+    if (isDeletingActive) {
+        userConfig.activeTargetId = '';
+        userConfig.targetIntent = 'next';
+        if (absAnimationId) { cancelAnimationFrame(absAnimationId); absAnimationId = null; }
+        isAnimatingAbs = false;
+    }
+    saveUserConfig();
+
+    if (isDedicatedCustomPage()) {
+        closeCustomModal();
+        return true;
+    }
+
+    showMainScreen({ preserveCurrentTarget: !isDeletingActive });
+    return true;
 }
 
-function deleteCustomCountdownFromModal() {
-    const idInput = document.getElementById('custom-id');
-    if (idInput && idInput.value) {
-        if (confirm('למחוק את הספירה האישית הזו?')) {
-            deleteCustomCountdown(idInput.value); document.getElementById('custom-countdown-modal').style.display = 'none'; location.reload();
-        }
+function deleteCustomCountdownFromModal(event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
     }
+    const idInput = document.getElementById('custom-id');
+    const idToDelete = idInput ? idInput.value.trim() : '';
+    if (!idToDelete) return false;
+
+    if (!confirm('למחוק את הספירה האישית הזו?')) {
+        return false;
+    }
+
+    const modal = document.getElementById('custom-countdown-modal');
+    const deleted = deleteCustomCountdown(idToDelete);
+    if (deleted) {
+        customSaveInProgress = false;
+        if (idInput) idInput.value = '';
+        if (modal) modal.style.display = 'none';
+    }
+    return false;
 }
 
 function setTargetTitle(text) {
@@ -2170,6 +2448,7 @@ function selectTarget(id, shouldScroll = true) {
     
     // Manage themes
     timerBg.classList.remove('theme-vacation', 'theme-celebration', 'theme-exam', 'theme-military', 'theme-license', 'theme-color');
+    timerBg.style.removeProperty('--base-color');
     
     let appliedTheme = target.theme && target.theme !== 'default' ? target.theme : null;
     
@@ -2387,7 +2666,7 @@ function updateDashboard() {
             setDomText('net-days-suffix', 'הגיע הזמן!');
             ['abs-days', 'abs-hours', 'abs-mins', 'abs-secs'].forEach(id => setDomText(id, '00'));
         }
-        if (!event.isHappeningNow && !confettiFired) { confettiFired = true; confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } }); }
+        if (!event.isHappeningNow && !confettiFired) { confettiFired = true; if (typeof confetti === 'function') confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } }); }
     } else {
         if (!isAnimatingAbs) {
             setDomText('abs-days', Math.floor(diff / 86400000));
@@ -2451,7 +2730,8 @@ function shareWhatsApp(event) {
                             params.set('custom_share', '1');
                             if (originalCustom.name) params.set('name', originalCustom.name);
                             if (originalCustom.date) params.set('date', originalCustom.date);
-                            if (originalCustom.emoji) params.set('emoji', originalCustom.emoji);
+                            const customIcon = originalCustom.icon || originalCustom.emoji;
+                            if (customIcon) params.set('emoji', customIcon);
                             if (originalCustom.theme) params.set('theme', originalCustom.theme);
                             if (originalCustom.color) params.set('color', originalCustom.color);
                             shareUrl = `https://www.neto-hofesh.co.il/?${params.toString()}`;
@@ -2485,7 +2765,7 @@ function shareWhatsApp(event) {
 
     let text = `אמאל'ה, קלטתם כמה ימי לימוד נשארו עד החופש? 😱🏃‍♂️ כנסו דחוף לראות את הספירה לאחור >> ${shareUrl}`;
     if (activeHolidayId && activeHolidayId.startsWith('custom_')) {
-        const customName = activeEventsList.find(t => t.id === activeHolidayId)?.title || 'האירוע שלי';
+        const customName = activeEventsList.find(t => t.id === activeHolidayId)?.name || 'האירוע שלי';
         text = `פתחתי ספירה לאחור ל-${customName}! 🎉 כנסו לראות כמה זמן נשאר >> ${shareUrl}`;
     }
     
@@ -2654,8 +2934,11 @@ document.addEventListener('DOMContentLoaded', () => {
             document.body.classList.add('is-android');
         }
     } catch (e) { }
-    applyHolidayLandingPageMode();
-    if (!startCountdownFromUrl()) initSplashScreen();
+    importSharedCustomCountdownFromUrl();
+    if (!isDedicatedCustomPage()) {
+        applyHolidayLandingPageMode();
+        if (!startCountdownFromUrl()) initSplashScreen();
+    }
     try {
         if (shouldOpenInstallVideo) {
             openSafariInstallVideoModal();
@@ -2933,6 +3216,16 @@ if (document.readyState === 'loading') {
 } else {
     initCustomDateTimePickers();
 }
+
+window.addEventListener('pageshow', (event) => {
+    customSaveInProgress = false;
+    if (event.persisted && !isDedicatedCustomPage()) {
+        const ms = document.getElementById('main-screen');
+        if (ms && ms.style.display === 'flex') {
+            showMainScreen({ preserveCurrentTarget: true });
+        }
+    }
+});
 
 
 
