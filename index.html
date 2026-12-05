@@ -16,8 +16,6 @@
     <!-- Google AdSense (Bottom Anchor everywhere except #setup-screen) -->
     <script>
         window.adsbygoogle = window.adsbygoogle || [];
-        window.adBreak = window.adBreak || function(o) { (window.adsbygoogle = window.adsbygoogle || []).push(o); };
-        window.adConfig = window.adConfig || function(o) { (window.adsbygoogle = window.adsbygoogle || []).push(o); };
         window.loadNetoAdSense = function() {
             if (window.__netoAdSenseLoaded || document.getElementById('neto-adsense-script')) return;
             window.__netoAdSenseLoaded = true;
@@ -26,11 +24,9 @@
             s.async = true;
             s.crossOrigin = 'anonymous';
             s.setAttribute('data-ad-client', 'ca-pub-3389455724624040');
-            s.setAttribute('data-ad-frequency-hint', '180s');
             s.setAttribute('data-overlays', 'collapsed-bottom');
             s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3389455724624040';
             document.head.appendChild(s);
-            try { window.adConfig({ preloadAdBreaks: 'on' }); } catch(e) {}
         };
         (function() {
             try {
@@ -265,17 +261,17 @@
       "@graph": [
         {
           "@type": "WebSite",
-          "name": "��� ����",
+          "name": "נטו חופש",
           "url": "https://www.neto-hofesh.co.il/",
-          "description": "����� ����� ������� ����� �� ������ ����� - ��� �����, ���� �����. ��� ���� ����� �����, ���, ����� ����."
+          "description": "מחשבון חופשות וספירה לאחור עד החופש הגדול והחגים - בלי שבתות, שישי וחגים, בהתאמה ליסודי, חטיבה ותיכון."
         },
         {
           "@type": "SoftwareApplication",
-          "name": "��� ����",
+          "name": "נטו חופש",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Any",
           "url": "https://www.neto-hofesh.co.il/",
-          "description": "��������� ��� (PWA) ������ ������ �� ��� �������� ������ �� ������� ���� ������ ������.",
+          "description": "אפליקציית ווב (PWA) לחישוב מדויק של ימי הלימודים נטו עד החופשות של משרד החינוך.",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -284,6 +280,7 @@
         }
       ]
     }
+    </script>
     <script>
         // Anti-flash script for Safari/iOS
         (function() {
@@ -908,7 +905,7 @@
     <script src="tips.js?v=tips-file-v3" data-tips-database="true" defer></script>
     <script src="assets/js/premium-cinematic-themes.js?v=9083" defer></script>
     <script src="assets/js/modules/holidays.js?v=20261012-vacation-days-range-1" defer></script>
-    <script src="assets/js/app.js?v=20261204-anchor-ad-bottom" defer></script>
+    <script src="assets/js/app.js?v=20261205-clean-adsense-ivt" defer></script>
     <script src="assets/js/games/dino-school.js?v=20261030-dino-clean-restart" defer></script>
     <script src="assets/js/games/emoji-rain.js?v=9083" defer></script>
 

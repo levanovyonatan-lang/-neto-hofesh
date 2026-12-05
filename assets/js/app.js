@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261204-anchor-ad-bottom';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261205-clean-adsense-ivt';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -67,23 +67,7 @@ function initPWA() {
             }, 30 * 60 * 1000);
         }).catch(() => { });
 
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            // An update must not interrupt a run, a replay, or its ad break.
-            if (document.getElementById('dino-score-val')) return;
-            const customModal = document.getElementById('custom-countdown-modal');
-            if (customModal && getComputedStyle(customModal).display !== 'none') return;
-
-            if (hadController && !isRefreshing) {
-                const lastReload = sessionStorage.getItem('pwa_last_reload');
-                const now = Date.now();
-                if (lastReload && (now - parseInt(lastReload, 10) < 20000)) {
-                    return;
-                }
-                sessionStorage.setItem('pwa_last_reload', String(now));
-                isRefreshing = true;
-                window.location.reload();
-            }
-        });
+        // Avoid auto-reloading the page on Service Worker controllerchange to prevent duplicate pageviews/ad requests.
 
         navigator.serviceWorker.addEventListener('message', e => {
             if (e.data && (e.data.type === 'SW_UPDATED' || e.data.type === 'UPDATE_ICONS')) {

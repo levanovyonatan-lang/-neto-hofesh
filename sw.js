@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261204-anchor-ad-bottom';
-const CACHE_NAME = 'neto-cache-v20261204-anchor-ad';
+const CACHE_VERSION = 'v20261205-clean-adsense-ivt';
+const CACHE_NAME = 'neto-cache-v20261205-clean-ivt';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
