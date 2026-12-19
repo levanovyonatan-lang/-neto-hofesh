@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261220-whatsapp-game-sponsor';
-const CACHE_NAME = 'neto-cache-v20261220-wa-game-sponsor';
+const CACHE_VERSION = 'v20261220-dino-sponsor-postgame';
+const CACHE_NAME = 'neto-cache-v20261220-dino-postgame';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

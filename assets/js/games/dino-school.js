@@ -220,6 +220,37 @@
     window.addEventListener('hashchange', resumeAfterVignette);
     window.addEventListener('pageshow', resumeAfterVignette);
 
+    function setGameSponsorBannerState(visible, clickable) {
+        const gameSponsorBanner = document.getElementById('game-sponsor-banner');
+        if (!gameSponsorBanner) return;
+        const isPremium = Boolean(window.currentUserProfile && window.currentUserProfile.isPremium);
+        if (!visible || isPremium) {
+            gameSponsorBanner.style.display = 'none';
+            gameSponsorBanner.style.pointerEvents = '';
+            gameSponsorBanner.style.cursor = '';
+            gameSponsorBanner.removeAttribute('aria-disabled');
+            gameSponsorBanner.tabIndex = 0;
+            return;
+        }
+        if (typeof updateSponsorTexts === 'function') updateSponsorTexts();
+        gameSponsorBanner.style.display = 'flex';
+        gameSponsorBanner.style.opacity = '1';
+        gameSponsorBanner.style.position = 'relative';
+        gameSponsorBanner.style.zIndex = '1005';
+        gameSponsorBanner.style.visibility = 'visible';
+        if (clickable) {
+            gameSponsorBanner.style.pointerEvents = 'auto';
+            gameSponsorBanner.style.cursor = 'pointer';
+            gameSponsorBanner.removeAttribute('aria-disabled');
+            gameSponsorBanner.tabIndex = 0;
+        } else {
+            gameSponsorBanner.style.pointerEvents = 'none';
+            gameSponsorBanner.style.cursor = 'default';
+            gameSponsorBanner.setAttribute('aria-disabled', 'true');
+            gameSponsorBanner.tabIndex = -1;
+        }
+    }
+
     async function startGame() {
         if (!sessionStorage.getItem('dinoLastAdTime')) {
             sessionStorage.setItem('dinoLastAdTime', Date.now().toString());
@@ -269,20 +300,9 @@
                 }
             }
         } catch(e) {}
-        const gameSponsorBanner = document.getElementById('game-sponsor-banner');
-        if (gameSponsorBanner) {
-            if (!window.currentUserProfile || !window.currentUserProfile.isPremium) {
-                if (typeof updateSponsorTexts === 'function') updateSponsorTexts();
-                gameSponsorBanner.style.display = 'flex';
-                gameSponsorBanner.style.opacity = '1';
-                gameSponsorBanner.style.position = 'relative';
-                gameSponsorBanner.style.zIndex = '1005';
-                gameSponsorBanner.style.visibility = 'visible';
-                gameSponsorBanner.style.pointerEvents = 'auto';
-                if (typeof trackEvent === 'function') trackEvent('view_game_whatsapp_channel_sponsor');
-            } else {
-                gameSponsorBanner.style.display = 'none';
-            }
+        setGameSponsorBannerState(true, false);
+        if ((!window.currentUserProfile || !window.currentUserProfile.isPremium) && typeof trackEvent === 'function') {
+            trackEvent('view_game_whatsapp_channel_sponsor');
         }
 
         const appContainer = document.querySelector('.app-container');
@@ -568,7 +588,7 @@
     }
 
     function handleInput(e) {
-        if (e.target && e.target.closest && e.target.closest('#game-sponsor-banner')) {
+        if (isGameOver && e.target && e.target.closest && e.target.closest('#game-sponsor-banner')) {
             return;
         }
         if (e.type === 'mousedown' || e.type === 'touchstart') {
@@ -1104,6 +1124,7 @@
     function gameOver(killerEmoji) {
         if (document.getElementById('dino-game-over')) return;
         isGameOver = true;
+        setGameSponsorBannerState(true, true);
         const gamesSinceAd = parseInt(sessionStorage.getItem('dinoGamesSinceAd') || '0', 10) || 0;
         sessionStorage.setItem('dinoGamesSinceAd', String(gamesSinceAd + 1));
         if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
@@ -1318,8 +1339,7 @@
         if (adContainer) adContainer.remove();
         if (gameLoopId) cancelAnimationFrame(gameLoopId);
         
-        const gameSponsorBanner = document.getElementById('game-sponsor-banner');
-        if (gameSponsorBanner) gameSponsorBanner.style.display = 'none';
+        setGameSponsorBannerState(false, false);
         if (objectiveTimeoutId) clearTimeout(objectiveTimeoutId);
         
         if (scenery) { scenery.destroy(); scenery = null; }
@@ -1397,16 +1417,7 @@
     
     window.showDinoGameOver = function(savedScore, savedStage, killerEmoji) {
         if (typeof trackEvent === 'function') trackEvent('dino_game_play');
-        const gameSponsorBanner = document.getElementById('game-sponsor-banner');
-        if (gameSponsorBanner && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
-            if (typeof updateSponsorTexts === 'function') updateSponsorTexts();
-            gameSponsorBanner.style.display = 'flex';
-            gameSponsorBanner.style.opacity = '1';
-            gameSponsorBanner.style.position = 'relative';
-            gameSponsorBanner.style.zIndex = '1005';
-            gameSponsorBanner.style.visibility = 'visible';
-            gameSponsorBanner.style.pointerEvents = 'auto';
-        }
+        setGameSponsorBannerState(true, true);
 
         const appContainer = document.querySelector('.app-container');
         if (appContainer) appContainer.style.zIndex = '1001';

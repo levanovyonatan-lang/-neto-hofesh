@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261220-whatsapp-game-sponsor';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261220-dino-sponsor-postgame';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -374,7 +374,8 @@ function attemptRegistration() {
     document.body.removeChild(a);
 }
 
-function handleSponsorClick() {
+function handleSponsorClick(sourceEl) {
+    if (sourceEl && sourceEl.getAttribute && sourceEl.getAttribute('aria-disabled') === 'true') return;
     trackEvent('click_tip_whatsapp_channel_sponsor');
     window.open('https://whatsapp.com/channel/0029VbDhEST8PgsCBre8SN1f', '_blank', 'noopener');
 }
@@ -1478,7 +1479,7 @@ function showMainScreen(options = {}) {
     if (!document.getElementById('dino-school-script') && typeof window.startDinoGame !== 'function') {
         const script = document.createElement('script');
         script.id = 'dino-school-script';
-        script.src = (isSubpagePath ? '../' : '') + 'assets/js/games/dino-school.js?v=20261220-whatsapp-game-sponsor';
+        script.src = (isSubpagePath ? '../' : '') + 'assets/js/games/dino-school.js?v=20261220-dino-sponsor-postgame';
         document.body.appendChild(script);
     }
 
