@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261205-clean-adsense-ivt';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261219-whatsapp-tip-sponsor';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -375,8 +375,8 @@ function attemptRegistration() {
 }
 
 function handleSponsorClick() {
-    trackEvent('click_tip_roei_katav_sponsor');
-    window.open('https://roei-katav.framer.website/', '_blank');
+    trackEvent('click_tip_whatsapp_channel_sponsor');
+    window.open('https://whatsapp.com/channel/0029VbDhEST8PgsCBre8SN1f', '_blank', 'noopener');
 }
 
 function loadTipsDatabase() {
@@ -596,11 +596,12 @@ function renderTipBox(targetId, isNewlyClicked = false) {
             sponsorBanner.style.display = 'none';
         } else {
             sponsorBanner.style.display = 'none'; // Hidden until tip is clicked
-            sponsorBanner.style.background = 'linear-gradient(135deg, #f0fdf4, #dcfce7)';
-            sponsorBanner.style.borderColor = '#86efac';
-            sponsorBanner.style.color = '#000000';
-            if (isNewlyClicked) {
-                trackEvent('view_tip_sponsor_fitness');
+            sponsorBanner.style.background = 'linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)';
+            sponsorBanner.style.borderColor = '#22c55e';
+            sponsorBanner.style.color = '#14532d';
+            const tipTextEl = sponsorBanner.querySelector('.sponsor-text');
+            if (tipTextEl && !tipTextEl.textContent.trim()) {
+                updateSponsorTexts();
             }
         }
     }
@@ -624,13 +625,14 @@ function renderTipBox(targetId, isNewlyClicked = false) {
             btn.style.animation = 'tipUpdateAnim 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
             setTimeout(() => { btn.style.transition = 'transform 0.3s ease, box-shadow 0.3s ease'; }, 600);
 
-            if (sponsorBanner && userConfig.schoolType === 'elem' && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
-                // sponsorBanner.style.display = 'block';
-                // if (currentState.clicks === 1) {
-                //     sponsorBanner.style.animation = 'none'; void sponsorBanner.offsetWidth;
-                //     sponsorBanner.style.animation = 'tipUpdateAnim 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
-                //     trackEvent('view_tip_sponsor_elem');
-                // }
+            if (shouldShowTips && sponsorBanner && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
+                updateSponsorTexts();
+                sponsorBanner.style.display = 'flex';
+                if (currentState.clicks === 1) {
+                    sponsorBanner.style.animation = 'none'; void sponsorBanner.offsetWidth;
+                    sponsorBanner.style.animation = 'tipUpdateAnim 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+                    trackEvent('view_tip_whatsapp_channel_sponsor');
+                }
             }
             setTimeout(() => {
                 if (currentState.clicks === 1) {
@@ -638,7 +640,10 @@ function renderTipBox(targetId, isNewlyClicked = false) {
                 }
             }, 150);
         } else {
-            // if (sponsorBanner && userConfig.schoolType === 'elem' && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) sponsorBanner.style.display = 'block';
+            if (shouldShowTips && sponsorBanner && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
+                updateSponsorTexts();
+                sponsorBanner.style.display = 'flex';
+            }
         }
 
         if (currentState.clicks >= 2) { btn.disabled = true; btn.style.pointerEvents = 'none'; btn.setAttribute('aria-disabled', 'true'); }
@@ -947,7 +952,7 @@ function getCountdownNavigationUrl(target) {
 
 function isNetoStandalone() {
     return (window.navigator && window.navigator.standalone === true) ||
-           (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 }
 
 function isNetoIOS() {
@@ -1143,7 +1148,7 @@ function initApp(countdownTarget = 'summer', forceStart = false) {
 
     // שליחת אירוע ספציפי לסוג בית הספר (באנגלית)
     trackEvent('start_' + schoolNameEng);
-    
+
     // Prevent flooding analytics with unique timestamps for custom countdowns
     const safeTargetName = countdownTarget.startsWith('custom_') ? 'custom_personal' : countdownTarget;
     trackEvent('start_countdown_' + safeTargetName);
@@ -1358,12 +1363,12 @@ function animateAbsoluteTimer(diff) {
         isAnimatingAbs = false;
         return;
     }
-    
+
     const finalDays = Math.floor(diff / 86400000);
     const finalHours = Math.floor((diff % 86400000) / 3600000);
     const finalMins = Math.floor((diff % 3600000) / 60000);
     const finalSecs = Math.floor((diff % 60000) / 1000);
-    
+
     setDomText('abs-hours', String(finalHours).padStart(2, '0'));
     setDomText('abs-mins', String(finalMins).padStart(2, '0'));
     setDomText('abs-secs', String(finalSecs).padStart(2, '0'));
@@ -1377,7 +1382,7 @@ function animateAbsoluteTimer(diff) {
         if (!startTimestamp) startTimestamp = timestamp;
         const progress = Math.min((timestamp - startTimestamp) / duration, 1);
         const easeProgress = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-        
+
         const currentVal = Math.floor(startValue - (startValue - finalDays) * easeProgress);
         setDomText('abs-days', currentVal);
 
@@ -1389,7 +1394,7 @@ function animateAbsoluteTimer(diff) {
             absAnimationId = null;
         }
     };
-    
+
     absAnimationId = window.requestAnimationFrame(step);
 }
 
@@ -1582,7 +1587,7 @@ function showMainScreen(options = {}) {
         if (userConfig.schoolType === 'high') return e.type === 'high';
         return false;
     });
-    
+
     // Add custom countdowns
     try {
         const customCountdowns = loadCustomCountdowns({ pruneExpired: true });
@@ -1742,7 +1747,7 @@ function ensureSchoolTypeHydrated() {
                 return true;
             }
         }
-    } catch (e) {}
+    } catch (e) { }
     return false;
 }
 
@@ -1761,7 +1766,7 @@ function loadCustomCountdowns({ pruneExpired = true } = {}) {
         rawList = parsed;
     } catch (e) {
         console.warn('Failed to parse neto_customCountdowns, resetting:', e);
-        try { localStorage.setItem('neto_customCountdowns', '[]'); } catch (_) {}
+        try { localStorage.setItem('neto_customCountdowns', '[]'); } catch (_) { }
         return [];
     }
 
@@ -1799,7 +1804,7 @@ function loadCustomCountdowns({ pruneExpired = true } = {}) {
     if (needsPersist) {
         try {
             localStorage.setItem('neto_customCountdowns', JSON.stringify(cleaned));
-        } catch (e) {}
+        } catch (e) { }
     }
     return cleaned;
 }
@@ -1878,7 +1883,7 @@ function cleanCustomTargetFromUrl(targetId) {
         if (changed) {
             window.history.replaceState(null, '', url.pathname + (url.search ? url.search : '') + url.hash);
         }
-    } catch (e) {}
+    } catch (e) { }
 }
 
 function importSharedCustomCountdownFromUrl() {
@@ -1927,12 +1932,12 @@ function importSharedCustomCountdownFromUrl() {
                     config = Object.assign(config, parsedCfg);
                 }
             }
-        } catch (e) {}
+        } catch (e) { }
         config.activeTargetId = customId;
         config.targetIntent = customId;
         try {
             localStorage.setItem('neto_userConfig', JSON.stringify(config));
-        } catch (e) {}
+        } catch (e) { }
 
         const cleanUrl = new URL(window.location.href);
         ['custom_share', 'name', 'date', 'emoji', 'icon', 'theme', 'color'].forEach(k => cleanUrl.searchParams.delete(k));
@@ -1980,7 +1985,7 @@ function renderHolidays() {
         card.appendChild(contentWrapper);
 
         card.setAttribute('aria-label', `${isPersonalCountdownPremium(ev) ? 'ספירה אישית' : 'ספירה לחג'} ${ev.name}`);
-        
+
         let editBtn = null;
         // Add edit button if it's a custom countdown
         if (ev.isCustom) {
@@ -2000,7 +2005,7 @@ function renderHolidays() {
             card.style.position = 'relative';
             card.appendChild(editBtn);
         }
-        
+
         const handleCardSelect = (e) => {
             if (e) {
                 if (editBtn && (e.target === editBtn || editBtn.contains(e.target))) return;
@@ -2016,7 +2021,7 @@ function renderHolidays() {
                 handleCardSelect(e);
             }
         });
-        
+
         container.appendChild(card);
     });
 }
@@ -2028,7 +2033,7 @@ function openCustomCountdownModal(id = null) {
     }
 
     const currentCountdowns = loadCustomCountdowns({ pruneExpired: true });
-    
+
     if (!id && currentCountdowns.length >= 5) {
         alert("ניתן להוסיף עד 5 ספירות אישיות מקסימום. יש למחוק אחת קיימת כדי להוסיף חדשה.");
         return;
@@ -2073,30 +2078,30 @@ function openCustomCountdownModal(id = null) {
 
     const nameInput = document.getElementById('custom-name');
     if (nameInput) nameInput.value = name;
-    
+
     const dateInput = document.getElementById('custom-date');
     if (dateInput) {
         dateInput.min = formatLocalDateInput(new Date());
         dateInput.value = dateVal;
     }
-    
+
     const timeInput = document.getElementById('custom-time');
     if (timeInput) timeInput.value = timeVal;
-    
+
     if (typeof initCustomDateTimePickers === 'function') {
         initCustomDateTimePickers();
     }
-    
+
     const emojiInput = document.getElementById('custom-emoji');
     if (emojiInput) emojiInput.value = emojiVal;
 
     const emojiWrap = document.getElementById('custom-emoji-grid-wrap');
     if (emojiWrap) emojiWrap.style.display = 'none';
-    
+
     if (window.renderEmojiGrid) {
         window.renderEmojiGrid('custom-emoji-grid', 'custom-emoji');
     }
-    
+
     syncCustomDesignUI(typeVal, themeVal, colorVal);
     modal.style.display = 'flex';
 }
@@ -2121,7 +2126,7 @@ function closeCustomModal() {
                     return;
                 }
             }
-        } catch (e) {}
+        } catch (e) { }
 
         if (document.referrer && document.referrer.includes(window.location.host) && !document.referrer.includes('/custom')) {
             window.location.href = document.referrer;
@@ -2142,7 +2147,7 @@ function closeCustomModal() {
                     return;
                 }
             }
-        } catch (e) {}
+        } catch (e) { }
 
         window.location.href = '../index.html';
         return;
@@ -2153,43 +2158,43 @@ function closeCustomModal() {
         if (window.location.search.includes('modal=add-personal')) {
             history.pushState('', document.title, window.location.pathname + window.location.search.replace(/[?&]modal=add-personal/, ''));
         }
-    } catch(e) {}
+    } catch (e) { }
 }
 
 function saveCustomCountdown() {
     const nameInput = document.getElementById('custom-name');
     const name = nameInput ? nameInput.value.trim() : '';
-    
+
     const dateInput = document.getElementById('custom-date');
     const dateStr = dateInput ? dateInput.value.trim() : '';
-    
+
     const timeInput = document.getElementById('custom-time');
     const timeStr = timeInput ? timeInput.value.trim() : '';
-    
+
     const emojiInput = document.getElementById('custom-emoji');
     const emojiStr = (emojiInput && emojiInput.value) ? emojiInput.value : '📅';
-    
+
     const themeInput = document.getElementById('custom-theme');
     const themeStr = (themeInput && themeInput.value) ? themeInput.value : 'default';
-    
+
     const colorInput = document.getElementById('custom-color');
     const colorStr = (colorInput && colorInput.value) ? colorInput.value : '#1e293b';
-    
+
     const designTypeInput = document.getElementById('custom-design-type');
     const designTypeStr = (designTypeInput && designTypeInput.value === 'color') ? 'color' : 'theme';
-    
+
     if (!name) {
         alert('יש להזין שם לספירה האישית.');
         if (nameInput) nameInput.focus();
         return false;
     }
-    
+
     if (!dateStr) {
         alert('יש לבחור תאריך יעד לספירה.');
         if (dateInput) dateInput.focus();
         return false;
     }
-    
+
     let targetDate;
     if (dateStr.includes('-')) {
         const parts = dateStr.split('-').map(Number);
@@ -2202,19 +2207,19 @@ function saveCustomCountdown() {
     } else {
         targetDate = new Date(dateStr);
     }
-    
+
     if (isNaN(targetDate.getTime())) {
         alert('תאריך היעד שהוזן אינו תקין.');
         return false;
     }
-    
+
     if (targetDate.getTime() <= Date.now()) {
         alert('יש לבחור תאריך או שעה בעתיד.');
         return false;
     }
-    
+
     const customCountdowns = loadCustomCountdowns({ pruneExpired: true });
-    
+
     const idInput = document.getElementById('custom-id');
     const existingId = idInput ? idInput.value.trim() : '';
 
@@ -2231,7 +2236,7 @@ function saveCustomCountdown() {
         theme: designTypeStr === 'theme' ? themeStr : 'default',
         color: designTypeStr === 'color' ? colorStr : null
     };
-    
+
     if (existingId) {
         const idx = customCountdowns.findIndex(c => c.id === existingId);
         if (idx !== -1) customCountdowns[idx] = newCustom;
@@ -2267,7 +2272,7 @@ function saveCustomCountdown() {
                     localStorage.setItem('neto_userConfig', JSON.stringify(cfg));
                 }
             }
-        } catch (e) {}
+        } catch (e) { }
     } else {
         const modal = document.getElementById('custom-countdown-modal');
         if (modal) modal.style.display = 'none';
@@ -2318,7 +2323,7 @@ function handleSaveCustomCountdown(event) {
                         params.set('schoolType', savedCfg.schoolType);
                         params.set('studyFriday', savedCfg.studyFriday ? '1' : '0');
                     }
-                } catch (e) {}
+                } catch (e) { }
             }
             destination.search = params.toString();
             window.location.assign(destination.href);
@@ -2436,16 +2441,16 @@ function selectTarget(id, shouldScroll = true) {
 
     const target = activeEventsList.find(e => e.id === id); if (!target) return;
     const timerBg = document.getElementById('main-timer-bg');
-    
+
     // Manage themes
     timerBg.classList.remove('theme-vacation', 'theme-celebration', 'theme-exam', 'theme-military', 'theme-license', 'theme-color');
     timerBg.style.removeProperty('--base-color');
-    
+
     let appliedTheme = target.theme && target.theme !== 'default' ? target.theme : null;
-    
+
     if (!appliedTheme && target.isCustom && window.currentUserProfile && window.currentUserProfile.isPremium && window.currentUserProfile.theme && window.currentUserProfile.theme !== 'default') {
         let globalTheme = window.currentUserProfile.theme;
-        if (globalTheme === 'gold') globalTheme = 'celebration'; 
+        if (globalTheme === 'gold') globalTheme = 'celebration';
         if (['vacation', 'celebration', 'exam', 'military', 'license'].includes(globalTheme)) {
             appliedTheme = globalTheme;
         }
@@ -2456,7 +2461,7 @@ function selectTarget(id, shouldScroll = true) {
         timerBg.style.background = '';
     } else {
         if (target.isCustom && target.bg === 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)') {
-             // Keep the light custom background for standard custom events unless we want dark mode
+            // Keep the light custom background for standard custom events unless we want dark mode
         }
         if (target.color) {
             timerBg.classList.add('theme-color');
@@ -2567,7 +2572,7 @@ function selectTarget(id, shouldScroll = true) {
     } else {
         timerBg.removeAttribute('data-personal-countdown');
     }
-    
+
     let personalDate = document.getElementById('personal-event-date');
     if (personalPremium) {
         if (!personalDate) {
@@ -2577,7 +2582,7 @@ function selectTarget(id, shouldScroll = true) {
         }
         personalDate.dateTime = target.date.toISOString();
         personalDate.textContent = formatPersonalDate(target.date);
-        
+
         let personalLabel = document.getElementById('personal-countdown-label');
         if (!personalLabel) {
             personalLabel = document.createElement('div');
@@ -2585,7 +2590,7 @@ function selectTarget(id, shouldScroll = true) {
             if (absoluteTimer) absoluteTimer.before(personalLabel);
         }
         personalLabel.textContent = 'הזמן שנותר לאירוע';
-        
+
         setTargetTitle(`${target.name} ${target.icon}`);
         if (netDaysPrefix) netDaysPrefix.textContent = 'עוד';
         if (netDaysSuffix) netDaysSuffix.textContent = 'ימים לאירוע';
@@ -2612,17 +2617,17 @@ function selectTarget(id, shouldScroll = true) {
         targetDaysForAnim = calculateNetDays(target.date, target.noFriday, target.id);
     }
     animateNetDays(targetDaysForAnim, id);
-    
+
     let diff = target.date.getTime() - Date.now();
     if (target.isHappeningNow) { diff = target.endDate.getTime() - Date.now(); }
-    
+
     if (target.isCustom) {
         animateAbsoluteTimer(diff);
     } else {
         if (absAnimationId) { cancelAnimationFrame(absAnimationId); absAnimationId = null; }
         isAnimatingAbs = false;
     }
-    
+
     updateDashboard();
 }
 
@@ -2631,7 +2636,7 @@ function isPersonalCountdownPremium(target) {
 }
 
 function formatPersonalDate(date) {
-    return new Intl.DateTimeFormat('he-IL', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'}).format(date);
+    return new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 function setDomText(id, val) {
@@ -2663,7 +2668,7 @@ function updateDashboard() {
             setDomText('abs-days', Math.floor(diff / 86400000));
             setDomText('abs-hours', String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0'));
             setDomText('abs-mins', String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0'));
-            
+
             const secsVal = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
             const secsEl = document.getElementById('abs-secs');
             if (secsEl && secsEl.textContent !== secsVal) {
@@ -2728,7 +2733,7 @@ function shareWhatsApp(event) {
                             shareUrl = `https://www.neto-hofesh.co.il/?${params.toString()}`;
                         }
                     }
-                } catch(e) {
+                } catch (e) {
                     console.error('Failed to parse custom countdown for sharing', e);
                 }
             } else {
@@ -2759,7 +2764,7 @@ function shareWhatsApp(event) {
         const customName = activeEventsList.find(t => t.id === activeHolidayId)?.name || 'האירוע שלי';
         text = `פתחתי ספירה לאחור ל-${customName}! 🎉 כנסו לראות כמה זמן נשאר >> ${shareUrl}`;
     }
-    
+
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
 }
 
@@ -2878,7 +2883,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
         const urlParams = new URLSearchParams(window.location.search);
         const isDemoPremium = urlParams.get('demo_premium') === '1' || sessionStorage.getItem('demo_premium') === '1';
-        
+
         // Immediately apply saved theme if present
         const savedTheme = localStorage.getItem('neto_premiumTheme');
         if (savedTheme || isDemoPremium) {
@@ -2887,7 +2892,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.body.classList.add('theme-' + savedTheme);
             }
         }
-        
+
         if (isDemoPremium) {
             sessionStorage.setItem('demo_premium', '1');
         }
@@ -3002,23 +3007,13 @@ function triggerSurferAnimation() {
 function updateSponsorTexts() {
     if (window.currentUserProfile && window.currentUserProfile.isPremium) {
         const t = document.getElementById('tip-sponsor-banner');
-        if(t) t.style.display = 'none';
+        if (t) t.style.display = 'none';
         const g = document.getElementById('game-sponsor-banner');
-        if(g) g.style.display = 'none';
+        if (g) g.style.display = 'none';
         return;
     }
 
-    const sponsorOptions = [
-        { text: "<b><span style=\"color: #166534;\">בוא לפרוץ את הגבולות שלך עם אימוני כוח מטורפים.</span></b>", emojis: "🏋️‍♂️ 💪" },
-        { text: "<b><span style=\"color: #166534;\">בוא לרסק את השיעמום עם אימונים מטריפים, כוח וחברים חדשים</span></b>", emojis: "🏋️‍♂️" }
-    ];
-
-    let rotIdx = parseInt(localStorage.getItem('sponsorRotationIndex') || '0', 10);
-    const chosen = sponsorOptions[rotIdx % sponsorOptions.length];
-
-    localStorage.setItem('sponsorRotationIndex', (rotIdx + 1).toString());
-
-    const htmlContent = `${chosen.text} <span aria-hidden="true">${chosen.emojis}</span>`;
+    const htmlContent = '<b><span style="color: #14532d;">בדיחות קורעות, סקרים ועדכונים ← בערוץ הוואטסאפ של נטו חופש</span></b> <span aria-hidden="true">😂📲</span>';
 
     const tipTextElement = document.querySelector('#tip-sponsor-banner .sponsor-text');
     if (tipTextElement) {
@@ -3028,9 +3023,9 @@ function updateSponsorTexts() {
 
     const gameSponsorBanner = document.getElementById('game-sponsor-banner');
     if (gameSponsorBanner) {
-        gameSponsorBanner.style.background = 'linear-gradient(135deg, #f0fdf4, #dcfce7)';
-        gameSponsorBanner.style.borderColor = '#86efac';
-        gameSponsorBanner.style.color = '#000000';
+        gameSponsorBanner.style.background = 'linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)';
+        gameSponsorBanner.style.borderColor = '#22c55e';
+        gameSponsorBanner.style.color = '#14532d';
         const gameTextElement = gameSponsorBanner.querySelector('.sponsor-text');
         if (gameTextElement) {
             gameTextElement.style.display = 'block';
@@ -3041,26 +3036,26 @@ function updateSponsorTexts() {
 
 let privateTimersInterval = null;
 
-window.renderPrivateTimers = function() {
+window.renderPrivateTimers = function () {
     const container = document.getElementById('private-timers-container');
     if (!container) return;
-    
+
     if (!window.currentUserProfile || !window.currentUserProfile.isPremium || !window.currentUserProfile.privateTimers || window.currentUserProfile.privateTimers.length === 0) {
         container.style.display = 'none';
         if (privateTimersInterval) clearInterval(privateTimersInterval);
         return;
     }
-    
+
     container.style.display = 'flex';
-    
+
     function updateTimers() {
         let html = '<div style="font-size: 16px; font-weight: 800; color: #b45309; text-align: center; width: 100%;">הספירות האישיות שלך ⏱️</div>';
-        
+
         window.currentUserProfile.privateTimers.forEach((timer, index) => {
             const targetDate = new Date(timer.date);
             const now = new Date();
             const diff = targetDate - now;
-            
+
             let timeStr = "";
             if (diff <= 0) {
                 timeStr = "הגיע הזמן!";
@@ -3071,7 +3066,7 @@ window.renderPrivateTimers = function() {
                 const secs = Math.floor((diff / 1000) % 60);
                 timeStr = `${days} ימים, ${hours} שעות, ${mins} דקות ו-${secs} שניות`;
             }
-            
+
             html += `
                 <div style="background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(5px); border: 1px solid #facc15; padding: 10px; border-radius: 12px; width: 100%; max-width: 320px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); position: relative;">
                     <button onclick="window.deletePrivateTimer(${index})" style="position: absolute; left: 10px; top: 10px; background: none; border: none; color: #ef4444; font-size: 16px; cursor: pointer; padding: 0;">×</button>
@@ -3080,19 +3075,19 @@ window.renderPrivateTimers = function() {
                 </div>
             `;
         });
-        
+
         container.innerHTML = html;
     }
-    
+
     updateTimers();
     if (privateTimersInterval) clearInterval(privateTimersInterval);
     privateTimersInterval = setInterval(updateTimers, 1000);
 };
 
-window.deletePrivateTimer = async function(index) {
+window.deletePrivateTimer = async function (index) {
     if (confirm("בטוח שברצונך למחוק טיימר זה?")) {
         window.currentUserProfile.privateTimers.splice(index, 1);
-        
+
         const localUid = localStorage.getItem('local_uid');
         const uidToUpdate = (window.firebaseAuth && window.firebaseAuth.currentUser) ? window.firebaseAuth.currentUser.uid : localUid;
         if (uidToUpdate) {
@@ -3100,11 +3095,11 @@ window.deletePrivateTimer = async function(index) {
                 const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
                 const userDocRef = doc(window.firebaseDb, "users", uidToUpdate);
                 await setDoc(userDocRef, { privateTimers: window.currentUserProfile.privateTimers }, { merge: true });
-            } catch(e) {
+            } catch (e) {
                 console.error("Failed to delete private timer", e);
             }
         }
-        
+
         window.renderPrivateTimers();
     }
 };
@@ -3117,7 +3112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Add global haptic feedback (vibration) for interactive elements
-document.addEventListener('click', function(e) {
+document.addEventListener('click', function (e) {
     const isInteractive = e.target.closest('button, .btn, a, .holiday-card, .option-card, .setup-step, input[type="radio"], input[type="checkbox"], .premium-input');
     if (isInteractive && navigator.vibrate) {
         try {
@@ -3127,12 +3122,12 @@ document.addEventListener('click', function(e) {
             } else {
                 navigator.vibrate(10); // Subtle single tap for normal actions
             }
-        } catch(err) {}
+        } catch (err) { }
     }
 });
 
 // Interstitial Ad Trigger for Holidays
-window.addEventListener('hashchange', function() {
+window.addEventListener('hashchange', function () {
     const hash = window.location.hash;
     if (hash && hash.startsWith('#go-')) {
         if (hash.includes('-dinorestart')) {
@@ -3156,16 +3151,16 @@ function initCustomDateTimePickers() {
         const input = document.getElementById(id);
         if (!input || input._pickerBound) return;
         input._pickerBound = true;
-        input.addEventListener('click', function() {
+        input.addEventListener('click', function () {
             if (typeof this.showPicker === 'function') {
-                try { this.showPicker(); } catch (err) {}
+                try { this.showPicker(); } catch (err) { }
             }
         });
         const wrapper = input.closest('.premium-input-wrapper');
         if (wrapper && !wrapper._pickerBound) {
             wrapper._pickerBound = true;
             wrapper.style.cursor = 'pointer';
-            wrapper.addEventListener('click', function(e) {
+            wrapper.addEventListener('click', function (e) {
                 if (e.target !== input) {
                     if (typeof input.showPicker === 'function') {
                         try { input.showPicker(); } catch (err) { input.focus(); }
@@ -3181,10 +3176,10 @@ function initCustomDateTimePickers() {
     if (dateLabel && !dateLabel._pickerBound) {
         dateLabel._pickerBound = true;
         dateLabel.style.cursor = 'pointer';
-        dateLabel.addEventListener('click', function() {
+        dateLabel.addEventListener('click', function () {
             const input = document.getElementById('custom-date');
             if (input && typeof input.showPicker === 'function') {
-                try { input.showPicker(); } catch (err) {}
+                try { input.showPicker(); } catch (err) { }
             }
         });
     }
@@ -3193,10 +3188,10 @@ function initCustomDateTimePickers() {
     if (timeLabel && !timeLabel._pickerBound) {
         timeLabel._pickerBound = true;
         timeLabel.style.cursor = 'pointer';
-        timeLabel.addEventListener('click', function() {
+        timeLabel.addEventListener('click', function () {
             const input = document.getElementById('custom-time');
             if (input && typeof input.showPicker === 'function') {
-                try { input.showPicker(); } catch (err) {}
+                try { input.showPicker(); } catch (err) { }
             }
         });
     }

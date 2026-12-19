@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261205-clean-adsense-ivt';
-const CACHE_NAME = 'neto-cache-v20261205-clean-ivt';
+const CACHE_VERSION = 'v20261219-whatsapp-tip-sponsor';
+const CACHE_NAME = 'neto-cache-v20261219-wa-sponsor';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
