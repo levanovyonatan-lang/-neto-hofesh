@@ -57,7 +57,7 @@ function trackEvent(eventName, params = {}) {
 function initPWA() {
     if ('serviceWorker' in navigator) {
         const hadController = !!navigator.serviceWorker.controller;
-        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261219-whatsapp-tip-sponsor';
+        const swPath = (isSubpagePath ? '../' : '') + 'sw.js?v=20261220-whatsapp-game-sponsor';
         const swOptions = isSubpagePath ? { scope: '../' } : {};
         navigator.serviceWorker.register(swPath, swOptions).then(reg => {
             reg.update();
@@ -1478,7 +1478,7 @@ function showMainScreen(options = {}) {
     if (!document.getElementById('dino-school-script') && typeof window.startDinoGame !== 'function') {
         const script = document.createElement('script');
         script.id = 'dino-school-script';
-        script.src = 'assets/js/games/dino-school.js?v=20261013-dino-vignette-1';
+        script.src = (isSubpagePath ? '../' : '') + 'assets/js/games/dino-school.js?v=20261220-whatsapp-game-sponsor';
         document.body.appendChild(script);
     }
 

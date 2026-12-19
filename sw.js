@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'v20261219-whatsapp-tip-sponsor';
-const CACHE_NAME = 'neto-cache-v20261219-wa-sponsor';
+const CACHE_VERSION = 'v20261220-whatsapp-game-sponsor';
+const CACHE_NAME = 'neto-cache-v20261220-wa-game-sponsor';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

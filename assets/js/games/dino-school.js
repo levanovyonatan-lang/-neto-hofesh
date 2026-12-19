@@ -271,7 +271,18 @@
         } catch(e) {}
         const gameSponsorBanner = document.getElementById('game-sponsor-banner');
         if (gameSponsorBanner) {
-            gameSponsorBanner.style.display = 'none';
+            if (!window.currentUserProfile || !window.currentUserProfile.isPremium) {
+                if (typeof updateSponsorTexts === 'function') updateSponsorTexts();
+                gameSponsorBanner.style.display = 'flex';
+                gameSponsorBanner.style.opacity = '1';
+                gameSponsorBanner.style.position = 'relative';
+                gameSponsorBanner.style.zIndex = '1005';
+                gameSponsorBanner.style.visibility = 'visible';
+                gameSponsorBanner.style.pointerEvents = 'auto';
+                if (typeof trackEvent === 'function') trackEvent('view_game_whatsapp_channel_sponsor');
+            } else {
+                gameSponsorBanner.style.display = 'none';
+            }
         }
 
         const appContainer = document.querySelector('.app-container');
@@ -557,6 +568,9 @@
     }
 
     function handleInput(e) {
+        if (e.target && e.target.closest && e.target.closest('#game-sponsor-banner')) {
+            return;
+        }
         if (e.type === 'mousedown' || e.type === 'touchstart') {
             const clientY = e.type === 'touchstart' ? (e.touches[0] ? e.touches[0].clientY : e.changedTouches[0].clientY) : e.clientY;
             if (gameContainerBottom && clientY > gameContainerBottom) {
@@ -1384,14 +1398,14 @@
     window.showDinoGameOver = function(savedScore, savedStage, killerEmoji) {
         if (typeof trackEvent === 'function') trackEvent('dino_game_play');
         const gameSponsorBanner = document.getElementById('game-sponsor-banner');
-        let isElem = false;
-        try { if (typeof userConfig !== 'undefined' && userConfig.schoolType === 'elem') isElem = true; } catch(e) {}
-        if (gameSponsorBanner && isElem && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
+        if (gameSponsorBanner && (!window.currentUserProfile || !window.currentUserProfile.isPremium)) {
+            if (typeof updateSponsorTexts === 'function') updateSponsorTexts();
             gameSponsorBanner.style.display = 'flex';
             gameSponsorBanner.style.opacity = '1';
             gameSponsorBanner.style.position = 'relative';
             gameSponsorBanner.style.zIndex = '1005';
             gameSponsorBanner.style.visibility = 'visible';
+            gameSponsorBanner.style.pointerEvents = 'auto';
         }
 
         const appContainer = document.querySelector('.app-container');
